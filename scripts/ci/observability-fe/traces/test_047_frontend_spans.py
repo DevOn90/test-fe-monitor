@@ -146,7 +146,8 @@ def test_frontend_spans(browser)-> None:
     assert "OBS-TEST-047" in attributes["url.full"]["stringValue"]
 
     # Print a warning about potential delay in trace availability in Tempo.
-    print("========== Warning =============")
+    print("\n")
+    print("========== WARNING =============")
     print("Newly ingested traces may take approximately 30 seconds")
     print("to become searchable in Tempo due to the configured block duration and search behaviour.")
     print("==============================")
