@@ -43,7 +43,7 @@ class TempoClient:
     def query(
 
         self,
-        service_name: str = "front-end",
+        traceql_query: str,
         limit: int = 100,      
     ) -> list[dict[str, Any]]:
 
@@ -51,7 +51,7 @@ class TempoClient:
         Search Tempo for traces belonging to a service.
 
         Args:
-            service_name (str): The name of the service to search for traces.
+            traceql_query (str): The TraceQL query to search for traces.
             limit (int): The maximum number of traces to return.
 
         Returns:
@@ -63,7 +63,7 @@ class TempoClient:
 
         # Set up the query parameters.
         params = {
-            "service.name": service_name,
+            "q": traceql_query,
             "limit": limit,
         }
 
@@ -74,8 +74,12 @@ class TempoClient:
             timeout=self.timeout,
         )
 
-        # Raise an exception if the request failed.
-        response.raise_for_status()
+        # Check if the response indicates a failure.
+        if not response.ok:
+            raise RuntimeError(
+                f"Tempo search failed ({response.status_code}): "
+                f"{response.text}"
+            )
 
         # Parse the JSON response.
         result = response.json()
@@ -116,6 +120,7 @@ class TempoClient:
     # 3. Wait for a specific trace to appear in Tempo.
     def wait_for_trace(
             self,
+            traceql_query: str,
             expected_text: str,
             timeout: int = 30,
             interval: int = 2
@@ -125,6 +130,7 @@ class TempoClient:
         Wait until a trace containing the expected text appears.
 
         Args:
+            traceql_query (str): The TraceQL query to search for traces.
             expected_text (str): The text to search for in traces.
             timeout (int): The maximum time to wait for the trace in seconds.
             interval (int): The interval between successive queries in seconds.
@@ -141,7 +147,7 @@ class TempoClient:
 
         # Loop until the timeout is reached or the trace is found.
         while time.time() - start_time < timeout:
-            traces = self.query()
+            traces = self.query(traceql_query)
    
             # Check each trace for the expected text in the full trace.
             for trace in traces:
@@ -149,7 +155,7 @@ class TempoClient:
                 full_trace = self.get_trace(trace["traceID"])
 
                 # If the expected text is found in the full trace, return it.
-                if expected_text in str(full_trace):
+                if expected_text in str(full_trace):                    
                     return full_trace
 
             # If the expected text is not found in any trace, wait for the next interval before retrying.
