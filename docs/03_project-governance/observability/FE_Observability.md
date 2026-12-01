@@ -237,10 +237,10 @@ Faro has PerformanceInstrumentation enabled by default, unless it is disabled in
 | Page views / views | Observation of page or view | `ViewInstrumentation` | Required | -- | -- | [Test-040](#test-040) | [test_040_page_views_views.py](../../../scripts/ci/observability-fe/navigation_session/test_040_page_views_views.py)
 | Route changes | Navigation between Angular routes | Depends on configuration and integration | Required | -- | -- | [Test-040](#test-040) | [test_040_page_views_views.py](../../../scripts/ci/observability-fe/navigation_session/test_040_page_views_views.py)
 | Browser navigation | Browser navigation | `NavigationInstrumentation`, according to settings | Recommended | -- | -- | [Test-041](#test-041) | **N/A - Faro Bug - SDK Limitation**
-| Session information | Session information | `SessionInstrumentation` | Required | -- | -- | [Test-043](#test-043) |
+| Session information | Session information | `SessionInstrumentation` | Required | -- | -- | [Test-043](#test-043) | [test_043_session_identity.py](../../../scripts/ci/observability-fe/navigation_session/test_043_session_identity.py) |
 | User actions | User actions | `UserActionInstrumentation` | Recommended |  -- | -- | [Test-032](#test-032) | [test_032_user_interaction.py](../../../scripts/ci/observability-fe/performance/test_032_user_interaction.py)
-| Session correlation | Correlation of events with the session | Faro metadata | Required |  -- | -- | [Test-043](#test-043) |
-| App identity | Application name and version | Configuration `app` | Required |  -- | -- | [Test-043](#test-043) |
+| Session correlation | Correlation of events with the session | Faro metadata | Required |  -- | -- | [Test-043](#test-043) | [test_043_session_identity.py](../../../scripts/ci/observability-fe/navigation_session/test_043_session_identity.py) |
+| App identity | Application name and version | Configuration `app` | Required |  -- | -- | [Test-043](#test-043) | [test_043_session_identity.py](../../../scripts/ci/observability-fe/navigation_session/test_043_session_identity.py) |
 
 ## 7. Traces
 
@@ -3194,6 +3194,99 @@ instrumentations: [
 - Full-page navigation and initial page-load performance events are covered separately by Test-030.
 -OpenReplay may be evaluated as a complementary tool for session replay and user journey analysis. It does not fix the missing Faro events.
 - Further investigation or custom Angular Router instrumentation may be required if complete SPA Back/Forward navigation telemetry is needed.
+
+---
+
+## Test-043
+
+**Name:** Session information, correlation and application identity<br>
+**Category:** Recommended<br>
+**Expected Source:** Faro SessionInstrumentation and application configuration<br>
+**Expected Destination:** Loki, accessible through Grafana<br>
+**Test type:** Manual integration test<br>
+**Precondition:** Default Grafana stack (see Frontend telemetry)<br>
+
+### Other Preconditions
+- Angular frontend application is running.
+- Faro Web SDK is initialized and configured.
+- Faro telemetry is successfully forwarded through Grafana Alloy to Loki.
+- Grafana is accessible.
+- The frontend application has a configured application name and version.
+
+### Applicable for:
+- Generation of session information.
+- Correlation of multiple telemetry events belonging to the same session.
+- Identification of the frontend application and its version.
+
+### Procedure
+
+#### 1. Session Information
+1. Open the frontend application in a browser.
+2. Trigger any user interaction that would generate a session.
+   ```javascript
+   console.info('OBS-TEST-session_id-123');
+   ```
+3. Verify that a session ID is generated and associated with the telemetry events in Grafana Explore.
+   ```
+   {service_name="front-end"} |= "OBS-TEST-session_id-123"
+   ```
+
+#### 2. Session Correlation
+1. Open the frontend application in a browser.
+2. Generate two telemetry events for session correlation.
+   ```javascript
+   console.info('OBS-TEST-043-session-correlation-a');
+   ```
+   ```javascript
+   console.info('OBS-TEST-043-session-correlation-b');
+   ```
+3. Verify that the session correlation is correctly represented in Grafana Explore.
+   ```
+   {service_name="front-end"} |= "OBS-TEST-043-session-correlation-a"
+   {service_name="front-end"} |= "OBS-TEST-043-session-correlation-b"
+   ```
+
+#### 3. Application Identity
+1. Open the frontend application in a browser.
+2. Trigger a user interaction that would generate telemetry events.
+   ```javascript
+   console.info('OBS-TEST-app_identity-frontend-1.0.0');
+   ```
+3. Verify that the application identity is correctly represented in Grafana Explore.
+   ```
+   {service_name="front-end"} |= "OBS-TEST-app_identity-frontend-1.0.0"
+   ```
+
+### Expected results
+
+#### 1. Session Information
+- Grafana output
+   - `session_id`=sgfhSDRY
+
+#### 2. Session Correlation
+- Grafana output
+   - `session_id` of both events `MUST` be the same. 
+
+#### 3. Application Identity
+- Grafana output
+   - `service_name`=front-end
+   - `app_name`=frontend
+   - `app_version`=1.0.0
+
+### Pass
+
+YES
+
+### Default
+
+YES
+
+### Limitations
+- A session ID identifies an application session, not an individual user.
+- Session IDs may change when a new session is created.
+- Session correlation does not guarantee that every possible telemetry source or externally generated event contains session information.
+- This test does not verify session expiration, inactivity timeouts or session lifecycle behavior.
+- Application identity reflects the values configured during Faro initialization. It does not independently verify the deployed application version.
 
 ---
 
