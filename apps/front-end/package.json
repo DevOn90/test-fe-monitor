@@ -19,7 +19,8 @@
   "overrides": {
     "@angular/build": {
       "vite": "$vite"
-    }
+    },
+    "tar": "8.1.5" 
   },
   "prettier": {
     "overrides": [
