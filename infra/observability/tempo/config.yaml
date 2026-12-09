@@ -22,3 +22,11 @@ storage:
 
 usage_report:
   reporting_enabled: false
+
+backend_scheduler:
+  provider:
+    retention:
+      interval: 1h  # Retention check interval
+    compaction:
+      compaction:
+        block_retention: 168h # Keep traces for 7 days
