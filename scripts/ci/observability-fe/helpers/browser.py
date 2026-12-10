@@ -20,6 +20,12 @@ def create_chrome_driver(headless: bool) -> WebDriver:
     options.add_argument("--window-size=1920,1080")
     options.enable_bidi = True
 
+    # Set Chrome logging preferences for performance monitoring.
+    options.set_capability(
+        "goog:loggingPrefs",
+        {"performance": "ALL"} 
+    )
+
     # Use explicit browser binary when provided (CI).
     chrome_bin = os.getenv("CHROME_BIN")
     if chrome_bin:
