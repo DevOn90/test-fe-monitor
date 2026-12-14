@@ -258,11 +258,11 @@ Faro has PerformanceInstrumentation enabled by default, unless it is disabled in
 | Span attributes | HTTP method, route, status code, service name, and other relevant metadata | Verify which attributes are recorded |   Required | -- | -- | [Test-047](#test-047) | [test_047_frontend_spans.py](../../../scripts/ci/observability-fe/traces/test_047_frontend_spans.py) |
 | Span events | Events recorded within a span | Requires instrumentation that emits span events |   Recommended | -- | -- | [Test-048](#test-048) | [test_048_spans_relationships.py](../../../scripts/ci/observability-fe/traces/test_048_spans_relationships.py) |
 | Error recording | Exceptions, error status, and relevant details on spans | Depends on instrumentation and error handling | Required | -- | -- | [Test-048](#test-048) | [test_048_spans_relationships.py](../../../scripts/ci/observability-fe/traces/test_048_spans_relationships.py) |
-| Trace sampling | Whether traces are recorded or discarded | Depends on SDK and collector configuration |    Recommended | -- | -- | [Test-059](#test-059) |
+| Trace sampling | Whether traces are recorded or discarded | Depends on SDK and collector configuration |    Recommended | -- | -- | [Test-059](#test-059) | [test_059_trace_sampling.py](../../../scripts/ci/observability-fe/traces/test_059_trace_sampling.py)
 | Tempo ingestion | Confirm Alloy successfully forwards traces to Tempo | Verify receiver/exporter configuration and Tempo availability |  Required | -- | -- | [Test-060](#test-060) | [test_047_frontend_spans.py](../../../scripts/ci/observability-fe/traces/test_047_frontend_spans.py)
 | Trace querying | Search for traces in Grafana | Requires a working Tempo data source |  Required | -- | -- | [Test-060](#test-060) | [test_047_frontend_spans.py](../../../scripts/ci/observability-fe/traces/test_047_frontend_spans.py) |
-| Trace-to-logs correlation | Navigate from a trace to related logs | Requires compatible trace IDs and log metadata |   Recommended | -- | -- | [Test-062](#test-062) |
-| Trace-to-metrics correlation | Navigate between traces and relevant metrics | Requires appropriate metric labels and Grafana configuration | Optional | -- | -- | [Test-062](#test-062) |
+| Trace-to-logs correlation | Navigate from a trace to related logs | Requires compatible trace IDs and log metadata |   Recommended | -- | -- | [Test-062](#test-062) | [test_062_trace_logs_correlation.py](../../../scripts/ci/observability-fe/traces/test_062_trace_logs_correlation.py)
+| Trace-to-metrics correlation | Navigate between traces and relevant metrics | Requires appropriate metric labels and Grafana configuration | Optional | -- | -- | [Test-062](#test-062) | **Deferred** until frontend application metrics are instrumented, exported to Prometheus, and configured for trace-to-metrics correlation in Grafana.
 | Trace retention | Verify how long traces remain available | Depends on Tempo storage and retention configuration |   Recommended | -- | -- | [Test-060](#test-060) | [test_060_traces_retention.py](../../../scripts/ci/observability-fe/traces/test_060_traces_retention.py) |
 | Pipeline resilience | Behavior when Alloy or Tempo is unavailable | Verify buffering, retries, and recovery behavior where supported |   Recommended | -- | -- | [Test-060](#test-060) | [test_060_traces_retention.py](../../../scripts/ci/observability-fe/traces/test_060_traces_retention.py) |
 
@@ -3823,7 +3823,7 @@ The test should establish that:
 
 ## Test-060
 
-**Name:** <br>
+**Name:** Trace retention & pipeline resilience<br>
 **Category:** Required<br>
 **Expected Source:** Faro Web SDK – TracingInstrumentation and OpenTelemetry Fetch Instrumentation<br>
 **Expected Destination:** Loki, accessible through Grafana<br>
@@ -3925,8 +3925,79 @@ retry_on_failure {
     }
 ```
 
+### Limitations
+
+---
+
+## Test-062
+
+**Name:** Trace to logs correlation<br>
+**Category:** Required<br>
+**Expected Source:** Faro Web SDK – TracingInstrumentation and OpenTelemetry Fetch Instrumentation<br>
+**Expected Destination:** Tempo & Loki, accessible through Grafana<br>
+**Test type:** Manual integration test<br>
+**Precondition:** Default Grafana stack (see Frontend telemetry)<br>
+
+### Other Preconditions
+- Angular application is running.
+- Faro frontend instrumentation is enabled.
+- Grafana Alloy is receiving frontend logs and traces.
+- Loki and Tempo are running and receiving telemetry.
+- Grafana data sources for Loki and Tempo are configured.
+
+### Applicable for:
+- Trace to logs correlation
+- Trace to metric correlation
+  - **Deferred** until frontend application metrics are instrumented, exported to Prometheus, and configured for trace-to-metrics correlation in Grafana.
+
+### Procedure
+1. Open Angular application in the browser.
+2. Open Developer Tools → Console.
+3. Execute the following:
+   ```javascript
+   const testId = 'OBS-TEST-062';
+
+   const tracer = window.faro.api.getOTEL().trace.getTracer('frontend');
+
+   tracer.startActiveSpan('obs-test-062', (span) => {
+        span.setAttribute('test.id', testId);
+
+        console.info('OBS-TEST-062 frontend trace correlation test');
+
+        span.end();
+    });
+   ```
+4. Wait for telemetry to reach Grafana.
+5. Open Grafana → Explore, select Tempo and search for the trace using:
+   ```
+   {resource.service.name="front-end" && name="obs-test-062"}
+   ```
+   Open the matching trace and `record its Trace ID`.
+6. Open Grafana → Explore, select Loki and search for: 
+   ```
+   {service_name="front-end"} |= "OBS-TEST-062"
+   ```
+7. Open the matching log entry.
+8. Inspect its structured metadata or labels.
+9. Verify that it contains the same Trace ID recorded from the trace in Tempo.
+
+### Expected results
+- The trace is successfully stored in Tempo.
+- The frontend log is successfully stored in Loki.
+- The log contains the same Trace ID as the trace.
+- Grafana can navigate from the trace to its related log, provided trace-to-logs configuration is enabled.
+- The related log can be identified without manually searching for its message.
+
+### Pass
+
+YES
+
+### Default
+
+YES
 
 ### Limitations
+Deferred Trace-to-metric correlation until frontend application metrics are instrumented, exported to Prometheus, and configured for trace-to-metrics correlation in Grafana.
 
 ---
 
