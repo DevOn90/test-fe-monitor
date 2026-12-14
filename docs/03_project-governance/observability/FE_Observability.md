@@ -3681,6 +3681,146 @@ TBD
 
 ---
 
+## Test-059
+
+**Name:** Trace Sampling<br>
+**Category:** Required<br>
+**Expected Source:** Faro Web SDK – TracingInstrumentation and OpenTelemetry Fetch Instrumentation<br>
+**Expected Destination:** Tempo, accessible through Grafana<br>
+**Test type:** Manual integration test<br>
+**Precondition:** Default Grafana stack (see Frontend telemetry)<br>
+
+### Other Preconditions
+- Angular application is running.
+- Faro tracing is enabled through TracingInstrumentation.
+- Grafana Alloy is receiving Faro telemetry and forwarding traces to Tempo.
+- Tempo is accessible through Grafana Explore.
+- Use a fresh browser session for each sampling configuration.
+
+### Applicable for:
+Frontend applications using Grafana Faro Web SDK with OpenTelemetry tracing.
+
+### Procedure
+
+#### Part A - 100% Sampling
+1. Configure Faro session sampling:
+   ```javascript
+   export function initializeFrontendMonitoring(): void {
+    initializeFaro({
+          url: 'http://localhost:12345/collect',
+          app: {
+            name: 'front-end',
+            version: '1.0.0',
+          },
+        dedupe: true,
+        instrumentations: [
+        ...getWebInstrumentations({
+            captureConsole: true,
+        }),
+        new TracingInstrumentation(),
+        new ResourceErrorsInstrumentation(),
+        new LongTaskInstrumentation(),
+        new WebVitalsInstrumentation(),
+        new UserActionInstrumentation(),
+        ],
+        sessionTracking: {  // add session tracking configuration
+           samplingRate: 1.0   // 100% of sessions are tracked
+        }
+    });
+    }
+   ```
+2. Start Angular application.
+3. Open the application in a fresh browser session.
+4. Trigger an HTTP request that Faro automatically instruments. Include a unique identifier in its URL, for example:
+    ```javascript
+    fetch('https://httpbin.org/get?obs_test_id=OBS-TEST-059-SAMPLED')
+    .then(response => response.json())
+    .then(data => console.log('Request completed:', data))
+    .catch(error => console.error(error));
+    ```
+5. Wait briefly for the trace to be exported.
+6. Open Grafana → Explore → Tempo.
+7. Search for the trace using its unique identifier.
+   ```
+   {resource.service.name = "front-end" && span.url.full = "https://httpbin.org/get?obs_test_id=OBS-TEST-059-SAMPLED" }
+   ```
+
+#### Part B - 0% Sampling
+1. End application session in browser.
+2. Configure Faro session sampling to 0%:
+   ```javascript
+   export function initializeFrontendMonitoring(): void {
+    initializeFaro({
+          url: 'http://localhost:12345/collect',
+          app: {
+            name: 'front-end',
+            version: '1.0.0',
+          },
+        dedupe: true,
+        instrumentations: [
+        ...getWebInstrumentations({
+            captureConsole: true,
+        }),
+        new TracingInstrumentation(),
+        new ResourceErrorsInstrumentation(),
+        new LongTaskInstrumentation(),
+        new WebVitalsInstrumentation(),
+        new UserActionInstrumentation(),
+        ],
+        sessionTracking: {  // add session tracking configuration
+           samplingRate: 0.0   // 0% of sessions are tracked
+        }
+    });
+    }
+   ```
+3. Restart the Angular application.
+4. Open the application in a fresh browser session.
+5. Trigger an HTTP request that Faro automatically instruments. Include a unique identifier in its URL, for example:
+   ```javascript
+   fetch('https://httpbin.org/get?obs_test_id=OBS-TEST-059-NOT-SAMPLED')
+   .then(response => response.json())
+   .then(data => console.log('Request completed:', data))
+   .catch(error => console.error(error));
+   ```
+6. Wait briefly for the trace to be exported.
+7. Open Grafana → Explore → Tempo.
+8. Search for the trace using its unique identifier.
+   ```
+   {resource.service.name = "front-end" && span.url.full = "https://httpbin.org/get?obs_test_id=OBS-TEST-059-NOT-SAMPLED" }
+   ```
+
+### Expected results
+
+#### Part A - 100% Sampling
+
+- The trace with the unique identifier `OBS-TEST-059-SAMPLED` should be found in Tempo/Explore.
+
+#### Part B - 0% Sampling
+- The trace with the unique identifier `OBS-TEST-059-NOT-SAMPLED` should not be found in Tempo/Explore. 
+
+### Pass
+
+YES
+
+### Default
+
+No - `faro.ts` has to be configured with the appropriate session sampling rate.
+
+```javascript
+sessionTracking: {      // add session tracking configuration
+    samplingRate: 1.0   // sampling rate for session tracking (0.0 to 1.0)
+}
+```
+
+### Limitations
+
+The test should establish that:
+2. Sampling configuration determines whether traces are exported.
+3. Sampled traces can be found in Tempo.
+4. Unsampled traces are not exported to Tempo.
+
+---
+
 ## Test-060
 
 **Name:** <br>
