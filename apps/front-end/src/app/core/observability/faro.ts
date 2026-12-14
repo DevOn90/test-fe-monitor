@@ -26,5 +26,8 @@ export function initializeFrontendMonitoring(): void {
       new WebVitalsInstrumentation(),
       new UserActionInstrumentation(),
     ],
+    sessionTracking: {
+      samplingRate: 1.0  // 100% of sessions are tracked (default)
+    }
   });
 }
