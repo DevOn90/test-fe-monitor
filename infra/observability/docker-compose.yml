@@ -76,6 +76,7 @@ services:
     image: prom/node-exporter@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe #v1.13.1
     command:
       - --path.rootfs=/host
+      - --collector.processes
     volumes:
       - /:/host:ro,rslave
     network_mode: host
