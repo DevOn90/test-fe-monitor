@@ -332,6 +332,56 @@ Faro has PerformanceInstrumentation enabled by default, unless it is disabled in
 | Data integrity | Telemetry retains expected attributes throughout the pipeline | -- | Required | -- | -- | [Test-093](#test-093) |   
 
 
+**Responsibilies:**<br>
+- **Loki** stores logs and Faro events, including the Web Vitals records you currently send.
+- **Tempo** stores distributed traces, including browser traces.
+- **Prometheus** stores numerical time-series metrics: rates, counts, durations, resource usage and health measurements.
+- **Grafana** brings those data sources together in dashboards and alerts.
+- **Alloy** receives and routes telemetry, and exposes its own operational metrics for Prometheus to scrape.
+
+```mermaid
+graph TD
+    PROMETHEUS[PROMETHEUS]
+    GRAFANA[GRAFANA]
+    PROM[Prometheus]
+    AL[Alloy]
+    LOKI[Loki]
+    TEMPO[Tempo]
+    GRAF[Grafana]
+    cA[cAdviser]
+    DM[Docker Metrics]
+    ND[Node Exporter]
+    HM[Host Metrics]
+
+    %% Connections
+    GRAFANA --Visualize metrics--> PROMETHEUS
+    PROMETHEUS --Scrapes metrics from:--> PROM --> cA
+    PROMETHEUS --Scrapes metrics from:--> AL --> cA  
+    PROMETHEUS --Scrapes metrics from:--> LOKI --> cA
+    PROMETHEUS --Scrapes metrics from:--> TEMPO --> cA
+    PROMETHEUS --Scrapes metrics from:--> GRAF --> cA
+    cA --> DM
+    DM --Exposes metrics--> ND
+    ND --Scrapes metrics--> HM
+```
+```
+Physical machine
+└── Raspberry Pi 5    (HOST)
+    │
+    └── Docker Engine              (Container Runtime)
+        │
+        ├── Docker daemon metrics endpoint (exposes metrics for Prometheus)
+        │
+        ├── Container: Grafana     
+        ├── Container: Prometheus  
+        ├── Container: Loki            
+        ├── Container: Tempo       
+        ├── Container: Alloy
+        ├── Container: Node Exporter (exposes host metrics for Prometheus)
+        └── Container: cAdviser (exposes  all containers metrics for Prometheus)
+```
+
+
 **Expected architecture:**
 
 `Browser (Faro) → Alloy → Tempo → Grafana`
