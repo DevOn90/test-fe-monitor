@@ -2,30 +2,33 @@
 
 set -euo pipefail
 
-# ------------------------------------------------------------
+# ====================================================
 # Purpose: Pre-commit is custom way to run various checks and scripts before committing changes to the repository.
 #          This script is executed automatically by Git before a commit is finalized.
 # Logic:
-# 1. Set global Variables
-# 2. Set logging functions
-# 3. Ensure uv (Astral) is installed and available in PATH
-# 4. Convert ODS to CSV and commit/push the generated CSVs to the repo.
-# 5. Main function to orchestrate the execution of the pre-commit hook.
-# ------------------------------------------------------------ 
+#          1. Set global Variables
+#          2. Set logging functions
+#          3. Ensure uv (Astral) is installed and available in PATH
+#          4. Convert ODS to CSV and commit/push the generated CSVs to the repo.
+#          5. Docker version compatibility check
+#          6. Main function to orchestrate the execution of the pre-commit hook.
+# ==================================================== 
 
-# ------------------------------------------------------------
+# ====================================================
 # 1. Global Variables
-# ------------------------------------------------------------
+# ====================================================
 
 SCRIPT_NAME="$(basename "$0")"
 TS="$(date +%Y-%m-%dT%H:%M:%S%z)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Extend PATH to include ~/.local/bin for uv (Astral) in "$HOME/.local/bin" if it exists
 export PATH="$HOME/.local/bin:$PATH"
 
-# ------------------------------------------------------------
+# ====================================================
 # 2. Set logging functions
-# ------------------------------------------------------------
+# ====================================================
 
 log_info() {
     echo "[INFO][$TS][$SCRIPT_NAME] $1"
@@ -43,9 +46,9 @@ log_debug() {
     echo "[DEBUG][$TS][$SCRIPT_NAME] $1"
 }
 
-# ------------------------------------------------------------
+# ====================================================
 # 3. UV Astral check
-# ------------------------------------------------------------
+# ====================================================
  
 uv_astral_check() {
 
@@ -77,9 +80,9 @@ uv_astral_check() {
     fi    
 }
  
-# -----------------------------------------------------------------
+# ====================================================
 # 4. Convert ODS to CSV and commit/push the generated CSVs to the repo.
-# -----------------------------------------------------------------
+# ====================================================
 
 convert_ods_to_csv() {
 
@@ -104,19 +107,52 @@ convert_ods_to_csv() {
 }
 
 
-# ----------------------------------------------------
-# X. Main
-# ----------------------------------------------------
+# ====================================================
+# 5. Docker version compatibility check
+# ====================================================
+
+docker_version_check() {
+
+    # Define the path to the Docker version check script
+    local CHECK_SCRIPT="$PROJECT_ROOT/.github/scripts/check-docker-versions.sh"
+
+    log_info "Checking Docker package versions against repository manifest..."
+
+    # Check if the Docker version check script exists
+    if [[ ! -f "$CHECK_SCRIPT" ]]; then
+        log_error "Docker version check script not found: $CHECK_SCRIPT"
+        exit 1
+    fi
+
+    # Run the Docker version check script and handle any errors
+    if ! bash "$CHECK_SCRIPT"; then
+        log_error "Docker version compatibility check failed."
+        log_error "Please resolve the version mismatch before committing."
+        exit 1
+    fi
+
+    log_info "Docker version compatibility check passed."
+}
+
+# ====================================================
+# 6. Main function to orchestrate the execution of the pre-commit hook.
+# ====================================================
 
 main() {
 
     log_info "Starting pre-commit hook execution..."
 
     log_info "Checking for uv (Astral) installation..."
+    # 3. Check for uv (Astral) installation
     uv_astral_check
 
     log_info "Running ODS to CSV conversion..."
+    # 4. Convert ODS to CSV and commit/push the generated CSVs to the repo.
     convert_ods_to_csv
+
+    log_info "Running Docker version compatibility check..."
+    # 5. Docker version compatibility check
+    docker_version_check
 
     log_info "Pre-commit hook execution completed successfully."
 }

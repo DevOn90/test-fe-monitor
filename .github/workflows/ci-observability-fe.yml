@@ -1,19 +1,48 @@
 name: ci-observability-fe
 
+# ====================================================
+# Steps:  (on: workflow_call)
+#         1. Checkout repository
+#         2. Install Docker packages using manifest versions
+#         3. Verify installed Docker packages against manifest versions
+#         4. Set up Node.js
+#         5. Set up Python
+#         6. Install Chrome and ChromeDriver
+#         7. Install Angular Deps
+#         8. Install Python Deps
+#         9. Configure Docker Daemon Metrics
+#         10. Start Observability Services
+#         11. Wait for Observability Services to be Ready
+#         12. Start Angular Application
+#         13. Wait for Angular Application to be Ready
+#         14. Run Observability tests
+#         15. Collect diagnostics if something fails
+#         16. Upload diagnostic artifacts
+#         17. Stop Observability Services
+#
+# ====================================================
 on:
     workflow_call:
 
 jobs:
     observability-fe:
         name: Frontend Observability Tests
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04  # The same version as Dev environment
 
         steps:
             # 1. Checkout the repository
             - name: Checkout repository
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
 
-            # 2. Set up Node.js
+            # 2. Install Docker packages using manifest versions
+            - name: Install Docker packages
+              run: bash .github/workflows/scripts/ci/ci-install-docker-packages.sh
+
+            # 3. Verify installed Docker packages against manifest versions
+            - name: Verify Docker packages
+              run: bash .github/scripts/check-docker-versions.sh
+            
+            # 4. Set up Node.js
             - name: Set up Node.js
               uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1   #v7    
               with:
@@ -21,7 +50,7 @@ jobs:
                   cache: "npm"
                   cache-dependency-path: apps/front-end/package.json
 
-            # 3. Set up Python
+            # 5. Set up Python
             - name: Set up Python
               uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0    #v7
               with:
@@ -29,7 +58,7 @@ jobs:
                   cache: "pip"
                   cache-dependency-path: scripts/ci/observability-fe/requirements.txt
                   
-            # 4. Install Chrome and ChromeDriver
+            # 6. Install Chrome and ChromeDriver
             - name: Install Chrome and ChromeDriver
               id: setup-chrome
               uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4      #v2
@@ -45,19 +74,19 @@ jobs:
                   echo "ChromeDriver version:"
                   ${{ steps.setup-chrome.outputs.chromedriver-path }} --version
 
-            # 5. Install Angular Deps
+            # 7. Install Angular Deps
             - name: Install Angular Deps
               working-directory: apps/front-end
               run: npm ci
 
-            # 6. Install Python Deps
+            # 8. Install Python Deps
             - name: Install Python Deps
               working-directory: .
               run: |
                   python -m pip install --upgrade pip
                   python -m pip install -r scripts/ci/observability-fe/requirements.txt
 
-            # 7a. Configure Docker Daemon Metrics
+            # 9. Configure Docker Daemon Metrics
             - name: Configure Docker Daemon Metrics
               run: |
                   sudo mkdir -p /etc/docker
@@ -104,13 +133,13 @@ jobs:
                 ps aux | grep '[c]ontainerd'
             # ======================================================
             
-            # 7b. Start Observability Services
+            # 10. Start Observability Services
             - name: Start Observability Services
               working-directory: .
               run: |
                   docker compose -f infra/observability/docker-compose.yml up -d
 
-            # 8. Wait for Observability Services to be Ready
+            # 11. Wait for Observability Services to be Ready
             - name: Wait for Observability Services to be Ready
               working-directory: .
               run: |
@@ -144,14 +173,14 @@ jobs:
 
                   echo "All observability services are ready"
 
-            # 9. Start Angular Application
+            # 12. Start Angular Application
             - name: Start Angular Application
               working-directory: apps/front-end
               run: |
                   npm start -- --host 127.0.0.1 > /tmp/angular.log 2>&1 &
                   echo $! > /tmp/angular.pid
 
-            # 10. Wait for Angular Application to be Ready
+            # 13. Wait for Angular Application to be Ready
             - name: Wait for Angular Application
               working-directory: apps/front-end
               run: |
@@ -172,7 +201,7 @@ jobs:
                     sleep 2
                 done
 
-            # 11. Run Observability tests
+            # 14. Run Observability tests
             - name: Run front-end Observability tests
               working-directory: .
               env:
@@ -181,7 +210,7 @@ jobs:
               run: |
                   python -m pytest scripts/ci/observability-fe -v -s
 
-            # 12. Collect diagnostics if something fails
+            # 15. Collect diagnostics if something fails
             - name: Collect diagnostics logs
               working-directory: .
               if: failure()
@@ -197,7 +226,7 @@ jobs:
                     -f infra/observability/docker-compose.yml \
                     logs --no-color || true
 
-            # 13. Upload diagnostic artifacts
+            # 16. Upload diagnostic artifacts
             - name: Upload diagnostic logs
               if: failure()
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   #v7
@@ -206,7 +235,7 @@ jobs:
                   path: /tmp/angular.log
                   if-no-files-found: ignore
 
-            # 14. Stop Observability Services
+            # 17. Stop Observability Services
             - name: Stop observability services
               if: always()
               run: |
