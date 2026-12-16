@@ -13,7 +13,15 @@ scrape_configs:
       - targets: ["host.docker.internal:9100"]
 
   # ====================================
-  # Infrastructure monitoring
+  # Docker runtime monitoring
+  # ====================================
+
+  - job_name: docker-daemon
+    static_configs:
+      - targets: ["host.docker.internal:9323"]
+
+  # ====================================
+  # Docker Containers monitoring
   # ====================================
   
   # Own Prometheus instance for monitoring itself
