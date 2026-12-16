@@ -29,6 +29,11 @@ jobs:
         name: Frontend Observability Tests
         runs-on: ubuntu-24.04  # The same version as Dev environment
 
+        # Set environment variables for CI environment
+        env:
+            GRAFANA_ADMIN_USER: admin
+            GRAFANA_ADMIN_PASSWORD: admin
+
         steps:
             # 1. Checkout the repository
             - name: Checkout repository
@@ -109,30 +114,7 @@ jobs:
 
                   echo "Checking Docker metrics endpoint..."
                   curl -fsS http://172.17.0.1:9323/metrics -o /dev/null
-
-            # =============Debug Docker Environment=================
-            - name: Inspect containerd configuration
-              run: |
-                echo "Containerd version:"
-                containerd --version
-
-                echo ""
-                echo "Containerd service:"
-                sudo systemctl status containerd --no-pager || true
-
-                echo ""
-                echo "Containerd configuration:"
-                sudo cat /etc/containerd/config.toml || true
-
-                echo ""
-                echo "Containerd metrics listener:"
-                sudo ss -lntp | grep -E '1338|containerd' || true
-
-                echo ""
-                echo "Containerd processes:"
-                ps aux | grep '[c]ontainerd'
-            # ======================================================
-            
+           
             # 10. Start Observability Services
             - name: Start Observability Services
               working-directory: .
