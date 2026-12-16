@@ -129,6 +129,42 @@ jobs:
                     sleep 2
                 done
 
+            # =================Debug===============================
+            - name: Debug Docker Environment
+              run: |
+                echo "=== Docker Version ==="
+                docker --version
+
+                echo "=== Docker Info ==="
+                docker info
+
+                echo "=== Docker Socket ==="
+                ls -l /var/run/docker.sock
+
+                echo "=== Running Containers ==="
+                docker ps -a
+
+            - name: Debug Docker Daemon Monitoring
+              run: |
+                echo "=== Running Containers ==="
+                docker ps -a
+
+                echo "=== Docker Daemon Socket ==="
+                ls -l /var/run/docker.sock
+
+                echo "=== Docker Daemon Metrics ==="
+                curl -v http://localhost:9323/metrics || true
+                
+            - name: Check Docker Daemon Prometheus Target
+              run: |
+                echo "Checking Prometheus targets..."
+
+                curl -s http://localhost:9090/api/v1/targets | python -m json.tool
+
+                curl -G http://localhost:9090/api/v1/query \
+                   --data-urlencode 'query=up{job="docker-daemon"}'
+            # =====================================================
+
             # 11. Run Observability tests
             - name: Run front-end Observability tests
               working-directory: .
