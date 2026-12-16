@@ -84,6 +84,18 @@ jobs:
             # =============Debug Docker Environment=================
             - name: Verify Docker container info metric
               run: |
+
+                echo "Docker Engine version:"
+                docker version
+
+                echo ""
+                echo "Metrics containing 'containerd':"
+                curl -fsS http://172.17.0.1:9323/metrics | grep -i containerd || true
+
+                echo ""
+                echo "Metrics containing 'build_info':"
+                curl -fsS http://172.17.0.1:9323/metrics | grep -i build_info || true
+
                 echo "Checking containerd_build_info_total..."
                 if curl -fsS http://172.17.0.1:9323/metrics | grep '^containerd_build_info_total'; then
                   echo "Metric is exposed by Docker"
