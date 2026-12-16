@@ -79,13 +79,18 @@ jobs:
                   done
 
                   echo "Checking Docker metrics endpoint..."
-                  curl -fsS http://172.17.0.1:9323/metrics | head
+                  curl -fsS http://localhost:9323/metrics -o /dev/null
 
             # =============Debug Docker Environment=================
-            - name: Check Bridge Network
+            - name: Verify Docker container info metric
               run: |
-                  ip -4 addr show docker0
-                  echo "Checking Docker bridge network connectivity..."
+                echo "Checking containerd_build_info_total..."
+                if curl -fsS http://localhost:9323/metrics | grep '^containerd_build_info_total'; then
+                  echo "Metric is exposed by Docker"
+                else
+                  echo "ERROR: Docker is not exposing containerd_build_info_total"
+                  exit 1
+                fi
             # ======================================================
             
             # 7b. Start Observability Services
