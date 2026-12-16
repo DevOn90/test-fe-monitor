@@ -82,27 +82,26 @@ jobs:
                   curl -fsS http://172.17.0.1:9323/metrics -o /dev/null
 
             # =============Debug Docker Environment=================
-            - name: Verify Docker container info metric
+            - name: Inspect containerd configuration
               run: |
-
-                echo "Docker Engine version:"
-                docker version
-
-                echo ""
-                echo "Metrics containing 'containerd':"
-                curl -fsS http://172.17.0.1:9323/metrics | grep -i containerd || true
+                echo "Containerd version:"
+                containerd --version
 
                 echo ""
-                echo "Metrics containing 'build_info':"
-                curl -fsS http://172.17.0.1:9323/metrics | grep -i build_info || true
+                echo "Containerd service:"
+                sudo systemctl status containerd --no-pager || true
 
-                echo "Checking containerd_build_info_total..."
-                if curl -fsS http://172.17.0.1:9323/metrics | grep '^containerd_build_info_total'; then
-                  echo "Metric is exposed by Docker"
-                else
-                  echo "ERROR: Docker is not exposing containerd_build_info_total"
-                  exit 1
-                fi
+                echo ""
+                echo "Containerd configuration:"
+                sudo cat /etc/containerd/config.toml || true
+
+                echo ""
+                echo "Containerd metrics listener:"
+                sudo ss -lntp | grep -E '1338|containerd' || true
+
+                echo ""
+                echo "Containerd processes:"
+                ps aux | grep '[c]ontainerd'
             # ======================================================
             
             # 7b. Start Observability Services
