@@ -79,13 +79,13 @@ jobs:
                   done
 
                   echo "Checking Docker metrics endpoint..."
-                  curl -fsS http://localhost:9323/metrics -o /dev/null
+                  curl -fsS http://127.17.0.1:9323/metrics -o /dev/null
 
             # =============Debug Docker Environment=================
             - name: Verify Docker container info metric
               run: |
                 echo "Checking containerd_build_info_total..."
-                if curl -fsS http://localhost:9323/metrics | grep '^containerd_build_info_total'; then
+                if curl -fsS http://127.17.0.1:9323/metrics | grep '^containerd_build_info_total'; then
                   echo "Metric is exposed by Docker"
                 else
                   echo "ERROR: Docker is not exposing containerd_build_info_total"
