@@ -57,7 +57,38 @@ jobs:
                   python -m pip install --upgrade pip
                   python -m pip install -r scripts/ci/observability-fe/requirements.txt
 
-            # 7. Start Observability Services
+            # 7a. Configure Docker Daemon Metrics
+            - name: Configure Docker Daemon Metrics
+              run: |
+                  sudo mkdir -p /etc/docker
+
+                  sudo tee /etc/docker/daemon.json > /dev/null <<'EOF'
+                  {
+                    "metrics-addr": "172.17.0.1:9323"
+                  }
+                  EOF
+
+                  sudo systemctl restart docker
+
+                  for i in {1..30}; do
+                    if docker info >/dev/null 2>&1; then
+                      echo "Docker daemon is ready"
+                      break
+                    fi
+                    sleep 2
+                  done
+
+                  echo "Checking Docker metrics endpoint..."
+                  curl -fsS http://172.17.0.1:9323/metrics | head
+
+            # =============Debug Docker Environment=================
+            - name: Check Bridge Network
+              run: |
+                  ip -4 addr show docker0
+                  echo "Checking Docker bridge network connectivity..."
+            # ======================================================
+            
+            # 7b. Start Observability Services
             - name: Start Observability Services
               working-directory: .
               run: |
@@ -67,38 +98,34 @@ jobs:
             - name: Wait for Observability Services to be Ready
               working-directory: .
               run: |
-                  echo "Waiting for Loki"
+                  wait_for_service() {
+                    local name="$1"
+                    local url="$2"
 
-                  for i in {1..60}; do
-                     if curl -fsS http://localhost:3100/ready; then
-                        echo "Loki is ready"
-                        break
-                     fi
-                     
-                     if [ "$i" -eq 60 ]; then
-                        echo "Loki is not ready after 60 seconds"
-                        exit 1
-                     fi
+                    echo "Waiting for $name..."
 
-                     sleep 2
-                  done
+                    for i in {1..60}; do
+                      if curl -fsS "$url" >/dev/null; then
+                        echo "$name is ready"
+                        return 0
+                      fi
 
-                  echo "Waiting for Alloy"
+                      sleep 2
+                    done
 
-                  for i in {1..60}; do
-                     if curl -fsS http://localhost:12346/-/ready; then
-                        echo "Alloy is ready"
-                        break
-                     fi
+                    echo "ERROR: $name failed to become ready after 120 seconds"
 
-                     if [ "$i" -eq 60 ]; then
-                        echo "Alloy is not ready after 60 seconds"
-                        exit 1
-                     fi
+                    docker compose -f infra/observability/docker-compose.yml logs "$name"
 
-                     sleep 2
-                  done
-                  
+                    return 1
+                  }
+
+                  wait_for_service prometheus http://localhost:9090/-/ready || exit 1
+                  wait_for_service alloy http://localhost:12346/-/ready || exit 1
+                  wait_for_service loki http://localhost:3100/ready || exit 1
+                  wait_for_service tempo http://localhost:3201/ready || exit 1
+                  wait_for_service grafana http://localhost:3000/api/health || exit 1
+
                   echo "All observability services are ready"
 
             # 9. Start Angular Application
@@ -128,42 +155,6 @@ jobs:
 
                     sleep 2
                 done
-
-            # =================Debug===============================
-            - name: Debug Docker Environment
-              run: |
-                echo "=== Docker Version ==="
-                docker --version
-
-                echo "=== Docker Info ==="
-                docker info
-
-                echo "=== Docker Socket ==="
-                ls -l /var/run/docker.sock
-
-                echo "=== Running Containers ==="
-                docker ps -a
-
-            - name: Debug Docker Daemon Monitoring
-              run: |
-                echo "=== Running Containers ==="
-                docker ps -a
-
-                echo "=== Docker Daemon Socket ==="
-                ls -l /var/run/docker.sock
-
-                echo "=== Docker Daemon Metrics ==="
-                curl -v http://localhost:9323/metrics || true
-                
-            - name: Check Docker Daemon Prometheus Target
-              run: |
-                echo "Checking Prometheus targets..."
-
-                curl -s http://localhost:9090/api/v1/targets | python -m json.tool
-
-                curl -G http://localhost:9090/api/v1/query \
-                   --data-urlencode 'query=up{job="docker-daemon"}'
-            # =====================================================
 
             # 11. Run Observability tests
             - name: Run front-end Observability tests
